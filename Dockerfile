@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1.6
+
+# --- stage 1: build the wrapper ---
+FROM node:20-alpine AS build
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml* ./
+RUN pnpm install --frozen-lockfile || pnpm install
+COPY tsconfig.json ./
+COPY src/ ./src/
+RUN pnpm run build && pnpm prune --prod
+
+# --- stage 2: minimal runtime ---
+FROM node:20-alpine
+WORKDIR /app
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json ./package.json
+
+ENV NODE_ENV=production \
+    BEACONIFY_PORT=9099 \
+    DISCOVERY_PORT=9099
+
+EXPOSE 9099 9099/udp
+
+CMD ["node", "dist/index.js"]

@@ -1,0 +1,31 @@
+# Reference compose stack: one stock upstream MCP + one beaconify sidecar.
+# Copy this file into your own project alongside the upstream you want to wrap,
+# replace the `upstream` service with the real image, and `docker compose up -d`.
+#
+# Requires the shared `mcp-net` network to exist on the host:
+#   docker network create mcp-net
+
+services:
+  upstream:
+    # Replace with the real upstream MCP image you want to expose.
+    image: ghcr.io/example/some-mcp:latest
+    environment:
+      # Whatever env vars the upstream wants; this is just illustrative.
+      MCP_MODE: http
+      MCP_PORT: 3000
+
+  beaconify:
+    build: .                         # or: image: beaconify:latest
+    environment:
+      BEACONIFY_NAME: example
+      BEACONIFY_DESCRIPTION: "Example MCP wrapped by beaconify"
+      BEACONIFY_UPSTREAM_URL: http://upstream:3000/mcp
+      # BEACONIFY_AUTH: "Bearer ${UPSTREAM_TOKEN}"   # optional
+    networks:
+      - default
+      - mcp-net
+    restart: unless-stopped
+
+networks:
+  mcp-net:
+    external: true
