@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1.6
 
-# --- stage 1: build the wrapper ---
-FROM node:20-alpine AS build
+# --- stage 1: build the wrapper (runs natively on the builder arch — no QEMU) ---
+# dist/ and node_modules are pure JS (no native deps), so building once on the
+# host arch and copying into each per-arch runtime stage is safe and avoids the
+# arm64-under-QEMU "illegal instruction" crash during pnpm install.
+FROM --platform=$BUILDPLATFORM node:20-alpine AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml* ./
