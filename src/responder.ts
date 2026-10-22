@@ -10,6 +10,27 @@
 import * as dgram from "dgram";
 import type { McpTool } from "./upstream-tools.js";
 
+// Ack mode: when a discovery request carries `ack`, reply with 8 bytes —
+// "BCNA" + the FNV-1a 32-bit hash of the manifest, big-endian — and send the
+// manifest itself only when Beacon asks for it 1:1 with {"type":"manifest"}.
+// Full manifests answered to a broadcast all land on Beacon at once and
+// overflow its socket buffer; an ack never can. Requests without `ack` (an
+// older Beacon) still get the full manifest. See beacon/sdk/node/mcp-announce.js.
+const ACK_MAGIC = Buffer.from("BCNA");
+
+function fnv1a32(buf: Buffer): number {
+  let h = 0x811c9dc5;
+  for (const b of buf) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return h;
+}
+
+function ackFor(manifest: string): Buffer {
+  const ack = Buffer.alloc(8);
+  ACK_MAGIC.copy(ack, 0);
+  ack.writeUInt32BE(fnv1a32(Buffer.from(manifest)), 4);
+  return ack;
+}
+
 export interface ResponderOptions {
   name: string;
   description: string;
@@ -38,13 +59,15 @@ export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
   socket.on("message", (data, rinfo) => {
     try {
       const msg = JSON.parse(data.toString());
-      if (msg.type === "discovery") {
+      if (msg.type === "manifest") {
+        socket.send(buildManifest(), rinfo.port, rinfo.address);
+      } else if (msg.type === "discovery") {
         const manifest = buildManifest();
         const toolCount = opts.getTools().length;
         console.log(
-          `Discovery request from ${rinfo.address}:${rinfo.port}, announcing (${toolCount} tools)`,
+          `Discovery request from ${rinfo.address}:${rinfo.port}, ${msg.ack ? "acking" : "announcing"} (${toolCount} tools)`,
         );
-        socket.send(manifest, rinfo.port, rinfo.address);
+        socket.send(msg.ack ? ackFor(manifest) : manifest, rinfo.port, rinfo.address);
       }
     } catch {
       /* ignore malformed messages */
