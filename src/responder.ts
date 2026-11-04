@@ -40,19 +40,43 @@ export interface ResponderOptions {
   getTools: () => McpTool[];
 }
 
-export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
-  const buildManifest = (): string => {
-    const payload: Record<string, unknown> = {
-      type: "announce",
-      name: opts.name,
-      description: opts.description,
-      tools: opts.getTools(),
-      port: opts.port,
-    };
-    // Only emit `path` when non-default — Beacon defaults to /mcp.
-    if (opts.path && opts.path !== "/mcp") payload.path = opts.path;
-    return JSON.stringify(payload);
+// A manifest travels in one UDP datagram, and an IPv4 datagram carries at most
+// 65507 bytes of payload: past that, send() fails with EMSGSIZE and Beacon
+// logs "No manifest … after 3 attempts" forever. Stay well under it.
+// (mcp-uptime-kuma's 35 tools with full schemas come to ~74 KB.)
+export const MAX_MANIFEST_BYTES = 60000;
+
+/**
+ * Builds the announce payload, shrinking it until it fits one datagram:
+ * full tool definitions, then {name, description} only, then no tools.
+ * Beacon (≥ 1.0.20) runs tools/list over HTTP for any server whose announced
+ * tools lack inputSchema or are empty, so the shorter forms lose nothing.
+ */
+export function buildManifest(opts: Omit<ResponderOptions, "listenPort">): string {
+  const base: Record<string, unknown> = {
+    type: "announce",
+    name: opts.name,
+    description: opts.description,
+    port: opts.port,
   };
+  // Only emit `path` when non-default — Beacon defaults to /mcp.
+  if (opts.path && opts.path !== "/mcp") base.path = opts.path;
+
+  const tools = opts.getTools();
+  const candidates = [
+    tools,
+    tools.map((t) => ({ name: t.name, description: t.description })),
+    [],
+  ];
+  let manifest = "";
+  for (const candidate of candidates) {
+    manifest = JSON.stringify({ ...base, tools: candidate });
+    if (Buffer.byteLength(manifest) <= MAX_MANIFEST_BYTES) return manifest;
+  }
+  return manifest;
+}
+
+export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
 
   const socket = dgram.createSocket({ type: "udp4", reuseAddr: true });
 
@@ -60,9 +84,11 @@ export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
     try {
       const msg = JSON.parse(data.toString());
       if (msg.type === "manifest") {
-        socket.send(buildManifest(), rinfo.port, rinfo.address);
+        socket.send(buildManifest(opts), rinfo.port, rinfo.address, (err) => {
+          if (err) console.error(`Manifest send to ${rinfo.address}:${rinfo.port} failed: ${err.message}`);
+        });
       } else if (msg.type === "discovery") {
-        const manifest = buildManifest();
+        const manifest = buildManifest(opts);
         const toolCount = opts.getTools().length;
         console.log(
           `Discovery request from ${rinfo.address}:${rinfo.port}, ${msg.ack ? "acking" : "announcing"} (${toolCount} tools)`,
