@@ -7,6 +7,10 @@ import type { McpTool } from "./upstream-tools.js";
 
 const base = { name: "x", description: "d", port: 9099, path: "/mcp" };
 
+// Largest payload of one IPv4 UDP datagram (65535 - 8 UDP header - 20 IP header).
+// Anything larger makes send() fail with EMSGSIZE, so Beacon never sees the server.
+const UDP_IPV4_MAX_PAYLOAD = 65507;
+
 // Independent FNV-1a 32-bit reference, so the test does not reuse the code under test.
 function fnv1a32(buf: Buffer): number {
   let h = 2166136261;
@@ -16,6 +20,13 @@ function fnv1a32(buf: Buffer): number {
   }
   return h;
 }
+
+test("MAX_MANIFEST_BYTES fits in one IPv4 UDP datagram", () => {
+  assert.ok(
+    MAX_MANIFEST_BYTES <= UDP_IPV4_MAX_PAYLOAD,
+    `MAX_MANIFEST_BYTES is ${MAX_MANIFEST_BYTES}, over the ${UDP_IPV4_MAX_PAYLOAD}-byte UDP limit`,
+  );
+});
 
 test("buildManifest keeps full tool definitions for a small catalog", () => {
   const tools: McpTool[] = [{ name: "a", description: "A", inputSchema: { type: "object" } }];
@@ -41,6 +52,7 @@ test("buildManifest drops inputSchema when the full catalog exceeds one datagram
   }));
   const raw = buildManifest({ ...base, getTools: () => tools });
   assert.ok(Buffer.byteLength(raw) <= MAX_MANIFEST_BYTES, `manifest is ${Buffer.byteLength(raw)} bytes`);
+  assert.ok(Buffer.byteLength(raw) <= UDP_IPV4_MAX_PAYLOAD, `manifest is ${Buffer.byteLength(raw)} bytes`);
   const m = JSON.parse(raw);
   assert.deepEqual(
     m.tools,
@@ -55,6 +67,7 @@ test("buildManifest announces no tools when even names and descriptions are too 
   }));
   const raw = buildManifest({ ...base, getTools: () => tools });
   assert.ok(Buffer.byteLength(raw) <= MAX_MANIFEST_BYTES);
+  assert.ok(Buffer.byteLength(raw) <= UDP_IPV4_MAX_PAYLOAD);
   assert.deepEqual(JSON.parse(raw).tools, []);
 });
 
