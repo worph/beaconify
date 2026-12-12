@@ -63,7 +63,12 @@ async function main(): Promise<void> {
         console.log(`Fetched ${tools.length} tools from upstream MCP (attempt ${attempt}).`);
         return;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        // undici's fetch rejects with a generic "fetch failed"; the actual
+        // network reason (ECONNREFUSED, ENOTFOUND, …) lives in err.cause.
+        let msg = err instanceof Error ? err.message : String(err);
+        if (err instanceof Error && err.cause instanceof Error) {
+          msg += `: ${err.cause.message}`;
+        }
         state.lastError = msg;
         console.warn(
           `Upstream tools/list attempt ${attempt} failed: ${msg}. Retrying in ${Math.round(delay / 1000)}s.`,

@@ -119,6 +119,13 @@ export async function fetchUpstreamTools(opts: FetchToolsOptions): Promise<McpTo
     }
 
     return tools as McpTool[];
+  } catch (err) {
+    // A bare AbortError ("This operation was aborted") does not say it was our
+    // timeout; make that explicit so operators can tell a hung upstream apart.
+    if (ctrl.signal.aborted) {
+      throw new Error(`upstream did not respond within ${timeoutMs} ms`, { cause: err });
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }
