@@ -10,9 +10,13 @@
  * URL plus a raw Authorization header value.
  */
 
-// Client version sent in the MCP `initialize` handshake. Must match the
-// "version" field in package.json — bump both together.
-export const BEACONIFY_VERSION = "0.1.0";
+import { readFileSync } from "node:fs";
+
+// Client version sent in the MCP `initialize` handshake, read from
+// package.json (one level above dist/) so it has a single source of truth.
+const BEACONIFY_VERSION: string = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+).version;
 
 export interface FetchToolsOptions {
   upstreamUrl: URL;
