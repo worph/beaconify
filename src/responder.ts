@@ -18,6 +18,10 @@ import type { McpTool } from "./upstream-tools.js";
 // older Beacon) still get the full manifest. See beacon/sdk/node/mcp-announce.js.
 const ACK_MAGIC = Buffer.from("BCNA");
 
+// Multicast group Beacon sends discovery probes to. Must match the group used
+// by beacon/sdk/node/mcp-announce.js.
+const DISCOVERY_MULTICAST_GROUP = "239.255.99.1";
+
 function fnv1a32(buf: Buffer): number {
   let h = 0x811c9dc5;
   for (const b of buf) h = Math.imul(h ^ b, 0x01000193) >>> 0;
@@ -81,13 +85,18 @@ export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
   const socket = dgram.createSocket({ type: "udp4", reuseAddr: true });
 
   socket.on("message", (data, rinfo) => {
+    let msg: { type?: unknown; ack?: unknown } | null;
     try {
-      const msg = JSON.parse(data.toString());
-      if (msg.type === "manifest") {
+      msg = JSON.parse(data.toString());
+    } catch {
+      return; /* ignore malformed messages */
+    }
+    try {
+      if (msg?.type === "manifest") {
         socket.send(buildManifest(opts), rinfo.port, rinfo.address, (err) => {
           if (err) console.error(`Manifest send to ${rinfo.address}:${rinfo.port} failed: ${err.message}`);
         });
-      } else if (msg.type === "discovery") {
+      } else if (msg?.type === "discovery") {
         const manifest = buildManifest(opts);
         const toolCount = opts.getTools().length;
         console.log(
@@ -95,8 +104,10 @@ export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
         );
         socket.send(msg.ack ? ackFor(manifest) : manifest, rinfo.port, rinfo.address);
       }
-    } catch {
-      /* ignore malformed messages */
+    } catch (err) {
+      console.error(
+        `Reply to ${rinfo.address}:${rinfo.port} failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   });
 
@@ -106,12 +117,12 @@ export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
 
   socket.bind(opts.listenPort, "0.0.0.0", () => {
     try {
-      socket.addMembership("239.255.99.1");
+      socket.addMembership(DISCOVERY_MULTICAST_GROUP);
     } catch (err) {
       console.warn("Failed to join multicast group (continuing):", err);
     }
     console.log(
-      `Discovery responder listening on UDP :${opts.listenPort} (multicast 239.255.99.1) for ${opts.name}`,
+      `Discovery responder listening on UDP :${opts.listenPort} (multicast ${DISCOVERY_MULTICAST_GROUP}) for ${opts.name}`,
     );
   });
 

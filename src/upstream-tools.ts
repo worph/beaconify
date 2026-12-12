@@ -10,6 +10,10 @@
  * URL plus a raw Authorization header value.
  */
 
+// Client version sent in the MCP `initialize` handshake. Must match the
+// "version" field in package.json — bump both together.
+export const BEACONIFY_VERSION = "0.1.0";
+
 export interface FetchToolsOptions {
   upstreamUrl: URL;
   authValue?: string;
@@ -47,7 +51,7 @@ export async function fetchUpstreamTools(opts: FetchToolsOptions): Promise<McpTo
         params: {
           protocolVersion,
           capabilities: {},
-          clientInfo: { name: "beaconify", version: "0.1.0" },
+          clientInfo: { name: "beaconify", version: BEACONIFY_VERSION },
         },
       }),
       signal: ctrl.signal,
