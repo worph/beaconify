@@ -1,12 +1,12 @@
 # Beaconify
 
-A generic sidecar that makes any stock self-hosted MCP server discoverable by [Beacon](../beacon) — without modifying or rebuilding the upstream image.
+A generic sidecar that makes any stock self-hosted MCP server discoverable by Beacon — without modifying or rebuilding the upstream image.
 
 > One small container next to your MCP. It announces itself on UDP, forwards `/mcp` to the upstream over HTTP, and disappears when stopped. No Web UI, no config files, env vars only.
 
 ## Why
 
-The current pattern for "beaconising" a self-hosted MCP (see [`n8nmcp`](../n8nmcp), [`browser-mcp`](../browser-mcp)) is to fork the upstream image, add a Node wrapper, and supervise both processes in a single container. That works but means:
+The current pattern for "beaconising" a self-hosted MCP (see `n8nmcp`, `browser-mcp`) is to fork the upstream image, add a Node wrapper, and supervise both processes in a single container. That works but means:
 
 - A custom Dockerfile per MCP (forks the upstream)
 - Image rebuilds on every upstream version bump
@@ -74,7 +74,7 @@ services:
       # …whatever env vars the upstream wants
 
   beaconify:
-    image: beaconify:latest
+    image: ghcr.io/worph/beaconify:latest
     environment:
       BEACONIFY_NAME: my-mcp
       BEACONIFY_DESCRIPTION: "What this MCP does, one sentence."
@@ -162,7 +162,7 @@ services:
     image: example/notes-mcp:latest
 
   beaconify-notes:
-    image: beaconify:latest
+    image: ghcr.io/worph/beaconify:latest
     environment:
       BEACONIFY_NAME: notes
       BEACONIFY_DESCRIPTION: "Note-taking MCP"
@@ -173,7 +173,7 @@ services:
     image: example/tasks-mcp:latest
 
   beaconify-tasks:
-    image: beaconify:latest
+    image: ghcr.io/worph/beaconify:latest
     environment:
       BEACONIFY_NAME: tasks
       BEACONIFY_DESCRIPTION: "Task list MCP"
@@ -192,7 +192,7 @@ Two sidecars, two announcements, four tools (say) all surface through Beacon's s
 | Endpoint | What it tells you |
 |---|---|
 | `GET http://<sidecar>:9099/healthz` | `200 OK` once the sidecar is running. Does not gate on upstream health. |
-| `GET http://<sidecar>:9099/api/status` | JSON: `{ upstreamUrl, upstreamHealthy, toolCount, lastRefreshAt, lastError }` |
+| `GET http://<sidecar>:9099/api/status` | JSON: `{ name, upstreamUrl, upstreamHealthy, toolCount, lastRefreshAt, lastError }` |
 | `GET http://<sidecar>:9099/api/tools` | The cached tool catalog as last fetched from the upstream |
 
 These endpoints are convenience views for operators — they're not advertised to Beacon and not part of the MCP surface.
@@ -229,7 +229,6 @@ beaconify/
 ├── docker-compose.example.yml
 ├── package.json
 ├── tsconfig.json
-├── IMPLEMENTATION.md
 └── README.md
 ```
 
