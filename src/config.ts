@@ -18,6 +18,9 @@ export interface Config {
   readonly logLevel: "debug" | "info" | "warn" | "error";
 }
 
+// Largest delay setTimeout/setInterval accept; Node clamps anything above to 1 ms.
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const name = requireEnv(env, "BEACONIFY_NAME");
   const description = requireEnv(env, "BEACONIFY_DESCRIPTION");
@@ -38,8 +41,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: positiveInt(env.BEACONIFY_PORT, 9099, "BEACONIFY_PORT"),
     path: env.BEACONIFY_PATH || "/mcp",
     discoveryPort: positiveInt(env.DISCOVERY_PORT, 9099, "DISCOVERY_PORT"),
-    refreshIntervalMs: positiveInt(env.BEACONIFY_REFRESH_INTERVAL, 300, "BEACONIFY_REFRESH_INTERVAL") * 1000,
-    initialDelayMs: nonNegativeInt(env.BEACONIFY_INITIAL_DELAY, 2, "BEACONIFY_INITIAL_DELAY") * 1000,
+    refreshIntervalMs: timerSeconds(
+      positiveInt(env.BEACONIFY_REFRESH_INTERVAL, 300, "BEACONIFY_REFRESH_INTERVAL"),
+      "BEACONIFY_REFRESH_INTERVAL",
+    ),
+    initialDelayMs: timerSeconds(
+      nonNegativeInt(env.BEACONIFY_INITIAL_DELAY, 2, "BEACONIFY_INITIAL_DELAY"),
+      "BEACONIFY_INITIAL_DELAY",
+    ),
     protocolVersion: env.BEACONIFY_PROTOCOL_VERSION || "2024-11-05",
     logLevel: parseLogLevel(env.LOG_LEVEL),
   });
@@ -63,6 +72,14 @@ function nonNegativeInt(raw: string | undefined, fallback: number, key: string):
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 0) fail(`${key} must be a non-negative integer, got: ${raw}`);
   return n;
+}
+
+function timerSeconds(seconds: number, key: string): number {
+  const ms = seconds * 1000;
+  if (ms > MAX_TIMER_DELAY_MS) {
+    fail(`${key} must be at most ${Math.floor(MAX_TIMER_DELAY_MS / 1000)} seconds, got: ${seconds}`);
+  }
+  return ms;
 }
 
 function parseLogLevel(raw: string | undefined): Config["logLevel"] {
