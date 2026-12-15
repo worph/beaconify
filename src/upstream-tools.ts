@@ -103,22 +103,7 @@ export async function fetchUpstreamTools(opts: FetchToolsOptions): Promise<McpTo
       throw new Error(`tools/list returned HTTP ${listRes.status}`);
     }
 
-    const rawBody = await listRes.text();
-    const parsed = parseJsonRpcBody(rawBody);
-    if (parsed && "error" in parsed && parsed.error) {
-      const msg =
-        typeof parsed.error === "object" && parsed.error && "message" in parsed.error
-          ? String((parsed.error as { message?: unknown }).message ?? "")
-          : JSON.stringify(parsed.error);
-      throw new Error(`tools/list JSON-RPC error: ${msg}`);
-    }
-
-    const tools = (parsed?.result as { tools?: unknown } | undefined)?.tools;
-    if (!Array.isArray(tools)) {
-      throw new Error("tools/list response missing result.tools array");
-    }
-
-    return tools as McpTool[];
+    return toolsFromListResponse(await listRes.text());
   } catch (err) {
     // A bare AbortError ("This operation was aborted") does not say it was our
     // timeout; make that explicit so operators can tell a hung upstream apart.
@@ -137,6 +122,28 @@ type JsonRpcResponse = {
   result?: unknown;
   error?: unknown;
 };
+
+/**
+ * Interpret a raw `tools/list` response body (JSON or SSE): throw on a
+ * JSON-RPC error or a missing `result.tools`, otherwise return the tools.
+ */
+function toolsFromListResponse(rawBody: string): McpTool[] {
+  const parsed = parseJsonRpcBody(rawBody);
+  if (parsed && "error" in parsed && parsed.error) {
+    const msg =
+      typeof parsed.error === "object" && parsed.error && "message" in parsed.error
+        ? String((parsed.error as { message?: unknown }).message ?? "")
+        : JSON.stringify(parsed.error);
+    throw new Error(`tools/list JSON-RPC error: ${msg}`);
+  }
+
+  const tools = (parsed?.result as { tools?: unknown } | undefined)?.tools;
+  if (!Array.isArray(tools)) {
+    throw new Error("tools/list response missing result.tools array");
+  }
+
+  return tools as McpTool[];
+}
 
 function parseJsonRpcBody(body: string): JsonRpcResponse | null {
   const trimmed = body.trim();
