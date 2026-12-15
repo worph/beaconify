@@ -4,9 +4,10 @@
 # dist/ and node_modules are pure JS (no native deps), so building once on the
 # host arch and copying into each per-arch runtime stage is safe and avoids the
 # arm64-under-QEMU "illegal instruction" crash during pnpm install.
-FROM --platform=$BUILDPLATFORM node:20-alpine AS build
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /app
-RUN corepack enable
+# Node 25+ no longer bundles corepack; install it to keep using the pnpm pinned in packageManager.
+RUN npm install -g corepack && corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.json ./
@@ -14,7 +15,7 @@ COPY src/ ./src/
 RUN pnpm run build && pnpm prune --prod
 
 # --- stage 2: minimal runtime ---
-FROM node:20-alpine
+FROM node:26-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
