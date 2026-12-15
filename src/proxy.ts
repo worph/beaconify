@@ -13,13 +13,21 @@ import type { Config } from "./config.js";
 export function createMcpProxy(config: Config): RequestHandler {
   const upstreamOrigin = `${config.upstreamUrl.protocol}//${config.upstreamUrl.host}`;
   const upstreamPath = config.upstreamUrl.pathname || "/mcp";
+  const upstreamQuery = config.upstreamUrl.search.slice(1);
 
   const opts: Options = {
     target: upstreamOrigin,
     changeOrigin: true,
     ws: true,
     xfwd: false,
-    pathRewrite: () => upstreamPath,
+    // pathRewrite returns the whole forwarded path, query included: keep the
+    // query of BEACONIFY_UPSTREAM_URL and append the one of the incoming request.
+    pathRewrite: (path) => {
+      const q = path.indexOf("?");
+      const incomingQuery = q === -1 ? "" : path.slice(q + 1);
+      const query = [upstreamQuery, incomingQuery].filter(Boolean).join("&");
+      return query ? `${upstreamPath}?${query}` : upstreamPath;
+    },
     on: {
       proxyReq: (proxyReq) => {
         if (config.authValue) {
