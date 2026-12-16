@@ -111,11 +111,21 @@ export function createDiscoveryResponder(opts: ResponderOptions): dgram.Socket {
     }
   });
 
+  // A bind failure (EADDRINUSE, EACCES, EADDRNOTAVAIL) arrives on this same
+  // event and leaves the socket dead for good: exit so the container restarts
+  // instead of serving HTTP while undiscoverable. Errors after 'listening'
+  // (send-time failures) are only logged.
+  let listening = false;
   socket.on("error", (err) => {
+    if (!listening) {
+      console.error(`Discovery responder failed to bind UDP :${opts.listenPort}: ${err.message}`);
+      process.exit(1);
+    }
     console.error("Announce socket error:", err.message);
   });
 
   socket.bind(opts.listenPort, "0.0.0.0", () => {
+    listening = true;
     try {
       socket.addMembership(DISCOVERY_MULTICAST_GROUP);
     } catch (err) {
