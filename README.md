@@ -121,7 +121,6 @@ All configuration is environment variables. There is no config file, no Web UI, 
 | `BEACONIFY_REFRESH_INTERVAL` | `300` | Seconds between background `tools/list` refreshes against the upstream. Catches catalog changes (e.g. n8n-mcp's `search_nodes` cache warm-up) without a sidecar restart. |
 | `BEACONIFY_INITIAL_DELAY` | `2` | Seconds to wait before the first `tools/list` attempt at boot. Gives the upstream container a moment to start. |
 | `BEACONIFY_PROTOCOL_VERSION` | `2024-11-05` | MCP protocol version used in the `initialize` handshake when fetching `tools/list`. Bump this if your upstream requires a newer version. |
-| `LOG_LEVEL` | `info` | `debug` \| `info` \| `warn` \| `error`. |
 
 ## How upstreams should be configured
 

@@ -15,7 +15,6 @@ export interface Config {
   readonly refreshIntervalMs: number;
   readonly initialDelayMs: number;
   readonly protocolVersion: string;
-  readonly logLevel: "debug" | "info" | "warn" | "error";
 }
 
 // Largest delay setTimeout/setInterval accept; Node clamps anything above to 1 ms.
@@ -50,7 +49,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       "BEACONIFY_INITIAL_DELAY",
     ),
     protocolVersion: env.BEACONIFY_PROTOCOL_VERSION || "2024-11-05",
-    logLevel: parseLogLevel(env.LOG_LEVEL),
   });
 }
 
@@ -80,12 +78,6 @@ function timerSeconds(seconds: number, key: string): number {
     fail(`${key} must be at most ${Math.floor(MAX_TIMER_DELAY_MS / 1000)} seconds, got: ${seconds}`);
   }
   return ms;
-}
-
-function parseLogLevel(raw: string | undefined): Config["logLevel"] {
-  const v = (raw || "info").toLowerCase();
-  if (v === "debug" || v === "info" || v === "warn" || v === "error") return v;
-  fail(`LOG_LEVEL must be one of debug|info|warn|error, got: ${raw}`);
 }
 
 function fail(message: string): never {
