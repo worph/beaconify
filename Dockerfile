@@ -27,4 +27,8 @@ ENV NODE_ENV=production \
 
 EXPOSE 9099 9099/udp
 
+# Unprivileged user (uid 1000) shipped with the node image. The app files stay
+# root-owned: the process only reads them and writes nothing to disk.
+USER node
+
 CMD ["node", "dist/index.js"]

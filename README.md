@@ -98,6 +98,13 @@ docker compose up -d
 
 Beacon (running elsewhere on `mcp-net`) discovers the new server within one discovery cycle and its tools appear at `http://localhost:9300/mcp/`.
 
+### Upgrading from an image that ran as root
+
+The container now runs as the unprivileged `node` user (uid/gid `1000`) instead of root. Beaconify writes nothing to disk and needs no volume, so the compose files shown here need no change. Check two things if you customised yours:
+
+- **Bind mounts:** if you mount a host directory such as `./data` into the container, give it to the new user before upgrading: `sudo chown -R 1000:1000 ./data`.
+- **Ports below 1024:** if you set `BEACONIFY_PORT` or `DISCOVERY_PORT` below 1024, binding can fail with `EACCES`, notably with `network_mode: host`. Use a higher port; the default `9099` is unaffected.
+
 ## Configuration
 
 All configuration is environment variables. There is no config file, no Web UI, no runtime mutation.
