@@ -35,7 +35,7 @@ function ackFor(manifest: string): Buffer {
   return ack;
 }
 
-export interface ResponderOptions {
+interface ResponderOptions {
   name: string;
   description: string;
   port: number;

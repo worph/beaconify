@@ -20,7 +20,7 @@ const BEACONIFY_VERSION: string = JSON.parse(
 
 const SESSION_CLOSE_TIMEOUT_MS = 2000;
 
-export interface FetchToolsOptions {
+interface FetchToolsOptions {
   upstreamUrl: URL;
   authValue?: string;
   protocolVersion: string;
