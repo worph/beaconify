@@ -63,6 +63,7 @@ async function main(): Promise<void> {
         console.log(`Fetched ${tools.length} tools from upstream MCP (attempt ${attempt}).`);
         return;
       } catch (err) {
+        if (generation !== refreshGeneration) return;
         // undici's fetch rejects with a generic "fetch failed"; the actual
         // network reason (ECONNREFUSED, ENOTFOUND, …) lives in err.cause.
         let msg = err instanceof Error ? err.message : String(err);
@@ -95,7 +96,11 @@ async function main(): Promise<void> {
   periodicRefreshTimer = setInterval(triggerRefresh, config.refreshIntervalMs);
   periodicRefreshTimer.unref?.();
 
+  let shuttingDown = false;
   const shutdown = (signal: string): void => {
+    // A second signal must not close the already closed responder: that throws.
+    if (shuttingDown) return;
+    shuttingDown = true;
     console.log(`\nReceived ${signal}, shutting down...`);
     if (periodicRefreshTimer) clearInterval(periodicRefreshTimer);
     responder.close();

@@ -18,6 +18,8 @@ const BEACONIFY_VERSION: string = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 ).version;
 
+const SESSION_CLOSE_TIMEOUT_MS = 2000;
+
 export interface FetchToolsOptions {
   upstreamUrl: URL;
   authValue?: string;
@@ -42,6 +44,7 @@ export async function fetchUpstreamTools(opts: FetchToolsOptions): Promise<McpTo
   };
   if (authValue) baseHeaders["authorization"] = authValue;
 
+  let sessionId: string | undefined;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -65,8 +68,9 @@ export async function fetchUpstreamTools(opts: FetchToolsOptions): Promise<McpTo
       throw new Error(`initialize returned HTTP ${initRes.status}`);
     }
 
-    const sessionId = initRes.headers.get("mcp-session-id") ?? undefined;
-    await initRes.text();
+    sessionId = initRes.headers.get("mcp-session-id") ?? undefined;
+    // An empty or unparseable body is tolerated; an explicit error is not.
+    throwOnJsonRpcError("initialize", parseJsonRpcBody(await initRes.text()));
 
     const sessionHeaders: Record<string, string> = { ...baseHeaders };
     if (sessionId) sessionHeaders["mcp-session-id"] = sessionId;
@@ -113,6 +117,29 @@ export async function fetchUpstreamTools(opts: FetchToolsOptions): Promise<McpTo
     throw err;
   } finally {
     clearTimeout(timer);
+    // Not awaited: a slow DELETE must not delay the result. Never rejects.
+    if (sessionId) void closeSession(url, sessionId, authValue);
+  }
+}
+
+/**
+ * Best-effort termination of an MCP session, so stateful upstreams do not
+ * accumulate one per refresh. Failures are ignored: servers may answer 405
+ * when they do not support client termination.
+ */
+async function closeSession(url: string, sessionId: string, authValue?: string): Promise<void> {
+  // No content-type: some servers reject a JSON content-type with no body.
+  const headers: Record<string, string> = { "mcp-session-id": sessionId };
+  if (authValue) headers["authorization"] = authValue;
+  try {
+    const res = await fetch(url, {
+      method: "DELETE",
+      headers,
+      signal: AbortSignal.timeout(SESSION_CLOSE_TIMEOUT_MS),
+    });
+    await res.body?.cancel();
+  } catch {
+    /* ignore */
   }
 }
 
@@ -123,19 +150,24 @@ type JsonRpcResponse = {
   error?: unknown;
 };
 
+/** Throw with the upstream's own message if the response is a JSON-RPC error. */
+function throwOnJsonRpcError(method: string, parsed: JsonRpcResponse | null): void {
+  const error = parsed?.error;
+  if (!error) return;
+  const msg =
+    typeof error === "object" && "message" in error
+      ? String(error.message ?? "")
+      : JSON.stringify(error);
+  throw new Error(`${method} JSON-RPC error: ${msg}`);
+}
+
 /**
  * Interpret a raw `tools/list` response body (JSON or SSE): throw on a
  * JSON-RPC error or a missing `result.tools`, otherwise return the tools.
  */
 function toolsFromListResponse(rawBody: string): McpTool[] {
   const parsed = parseJsonRpcBody(rawBody);
-  if (parsed && "error" in parsed && parsed.error) {
-    const msg =
-      typeof parsed.error === "object" && parsed.error && "message" in parsed.error
-        ? String((parsed.error as { message?: unknown }).message ?? "")
-        : JSON.stringify(parsed.error);
-    throw new Error(`tools/list JSON-RPC error: ${msg}`);
-  }
+  throwOnJsonRpcError("tools/list", parsed);
 
   const tools = (parsed?.result as { tools?: unknown } | undefined)?.tools;
   if (!Array.isArray(tools)) {

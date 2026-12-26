@@ -29,10 +29,26 @@ export function createMcpProxy(config: Config): RequestHandler {
       return query ? `${upstreamPath}?${query}` : upstreamPath;
     },
     on: {
-      proxyReq: (proxyReq) => {
+      proxyReq: (proxyReq, _req, res) => {
         if (config.authValue) {
           proxyReq.setHeader("Authorization", config.authValue);
         }
+        // http-proxy does not cancel the upstream request when the client
+        // leaves before response headers, so tie the two lifetimes together.
+        res.on("close", () => {
+          if (!res.writableFinished) proxyReq.destroy();
+        });
+      },
+      proxyRes: (proxyRes, _req, res) => {
+        // http-proxy pipes the response, and pipe() does not propagate a
+        // premature close. Headers are already sent, so a 502 is not possible:
+        // drop the connection to tell the client the response is incomplete.
+        proxyRes.on("close", () => {
+          if (!proxyRes.complete && !res.destroyed) {
+            console.warn("MCP proxy error: upstream closed mid-response");
+            res.destroy();
+          }
+        });
       },
       error: (err, _req, res) => {
         const msg = err instanceof Error ? err.message : String(err);
