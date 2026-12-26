@@ -12,13 +12,16 @@ const required = {
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
 // loadConfig reports a bad value by calling process.exit(1); turn that into a throw.
-function loadConfigOrThrow(env: NodeJS.ProcessEnv): ReturnType<typeof loadConfig> {
+function loadConfigOrThrow(
+  env: NodeJS.ProcessEnv,
+  onError: (message: string) => void = () => {},
+): ReturnType<typeof loadConfig> {
   const originalExit = process.exit;
   const originalError = console.error;
   process.exit = ((code?: number) => {
     throw new Error(`process.exit(${code})`);
   }) as typeof process.exit;
-  console.error = () => {};
+  console.error = onError;
   try {
     return loadConfig(env);
   } finally {
@@ -26,6 +29,21 @@ function loadConfigOrThrow(env: NodeJS.ProcessEnv): ReturnType<typeof loadConfig
     console.error = originalError;
   }
 }
+
+test("loadConfig does not print the value of an invalid BEACONIFY_UPSTREAM_URL", () => {
+  const errors: string[] = [];
+  assert.throws(
+    () =>
+      loadConfigOrThrow(
+        { ...required, BEACONIFY_UPSTREAM_URL: "http//my-mcp:3000/mcp?apiKey=DUMMYKEY" },
+        (message) => errors.push(message),
+      ),
+    /process\.exit\(1\)/,
+  );
+  assert.equal(errors.length, 1);
+  assert.match(errors[0]!, /BEACONIFY_UPSTREAM_URL is not a valid URL/);
+  assert.doesNotMatch(errors[0]!, /DUMMYKEY/);
+});
 
 test("loadConfig rejects a BEACONIFY_REFRESH_INTERVAL that overflows setInterval", () => {
   assert.throws(

@@ -29,7 +29,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   try {
     upstreamUrl = new URL(upstreamRaw);
   } catch {
-    fail(`BEACONIFY_UPSTREAM_URL is not a valid URL: ${upstreamRaw}`);
+    // Don't echo the value: it can carry a credential and, unparsed, can't be redacted.
+    fail("BEACONIFY_UPSTREAM_URL is not a valid URL (expected e.g. http://my-mcp:3000/mcp)");
   }
 
   return Object.freeze({

@@ -2,7 +2,7 @@ import express from "express";
 import { loadConfig } from "./config.js";
 import { createMcpProxy } from "./proxy.js";
 import { createDiscoveryResponder } from "./responder.js";
-import { createStatusRouter, redactUrlInMessage, type SidecarState } from "./status.js";
+import { createStatusRouter, redactUrl, redactUrlInMessage, type SidecarState } from "./status.js";
 import { fetchUpstreamTools, type McpTool } from "./upstream-tools.js";
 
 const TOOL_FETCH_INITIAL_DELAY_MS = 1500;
@@ -11,7 +11,7 @@ const TOOL_FETCH_MAX_DELAY_MS = 60_000;
 async function main(): Promise<void> {
   const config = loadConfig();
 
-  console.log(`Starting beaconify (name=${config.name}) → ${config.upstreamUrl.toString()}`);
+  console.log(`Starting beaconify (name=${config.name}) → ${redactUrl(config.upstreamUrl)}`);
 
   const state: SidecarState = {
     tools: [],

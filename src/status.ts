@@ -13,7 +13,7 @@ export interface SidecarState {
 }
 
 /** The URL without the parts that can carry a credential (userinfo, query, hash). */
-function redactUrl(url: URL): string {
+export function redactUrl(url: URL): string {
   return `${url.protocol}//${url.host}${url.pathname}`;
 }
 
