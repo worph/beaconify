@@ -12,6 +12,16 @@ export interface SidecarState {
   lastError: string | null;
 }
 
+/** The URL without the parts that can carry a credential (userinfo, query, hash). */
+function redactUrl(url: URL): string {
+  return `${url.protocol}//${url.host}${url.pathname}`;
+}
+
+/** Replace every occurrence of the full URL in a message with its redacted form. */
+export function redactUrlInMessage(message: string, url: URL): string {
+  return message.split(url.toString()).join(redactUrl(url));
+}
+
 export function createStatusRouter(config: Config, getState: () => SidecarState): Router {
   const router = Router();
 
@@ -23,7 +33,7 @@ export function createStatusRouter(config: Config, getState: () => SidecarState)
     const state = getState();
     res.json({
       name: config.name,
-      upstreamUrl: config.upstreamUrl.toString(),
+      upstreamUrl: redactUrl(config.upstreamUrl),
       upstreamHealthy: state.lastError === null && state.lastRefreshAt !== null,
       toolCount: state.tools.length,
       lastRefreshAt: state.lastRefreshAt,

@@ -2,7 +2,7 @@ import express from "express";
 import { loadConfig } from "./config.js";
 import { createMcpProxy } from "./proxy.js";
 import { createDiscoveryResponder } from "./responder.js";
-import { createStatusRouter, type SidecarState } from "./status.js";
+import { createStatusRouter, redactUrlInMessage, type SidecarState } from "./status.js";
 import { fetchUpstreamTools, type McpTool } from "./upstream-tools.js";
 
 const TOOL_FETCH_INITIAL_DELAY_MS = 1500;
@@ -69,6 +69,9 @@ async function main(): Promise<void> {
         if (err instanceof Error && err.cause instanceof Error) {
           msg += `: ${err.cause.message}`;
         }
+        // fetch can quote the full URL, credentials included, and lastError is
+        // served unauthenticated by /api/status.
+        msg = redactUrlInMessage(msg, config.upstreamUrl);
         state.lastError = msg;
         console.warn(
           `Upstream tools/list attempt ${attempt} failed: ${msg}. Retrying in ${Math.round(delay / 1000)}s.`,
