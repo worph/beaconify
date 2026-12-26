@@ -41,11 +41,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: positiveInt(env.BEACONIFY_PORT, 9099, "BEACONIFY_PORT"),
     path: env.BEACONIFY_PATH || "/mcp",
     discoveryPort: positiveInt(env.DISCOVERY_PORT, 9099, "DISCOVERY_PORT"),
-    refreshIntervalMs: timerSeconds(
+    refreshIntervalMs: secondsToTimerMs(
       positiveInt(env.BEACONIFY_REFRESH_INTERVAL, 300, "BEACONIFY_REFRESH_INTERVAL"),
       "BEACONIFY_REFRESH_INTERVAL",
     ),
-    initialDelayMs: timerSeconds(
+    initialDelayMs: secondsToTimerMs(
       nonNegativeInt(env.BEACONIFY_INITIAL_DELAY, 2, "BEACONIFY_INITIAL_DELAY"),
       "BEACONIFY_INITIAL_DELAY",
     ),
@@ -73,7 +73,7 @@ function nonNegativeInt(raw: string | undefined, fallback: number, key: string):
   return n;
 }
 
-function timerSeconds(seconds: number, key: string): number {
+function secondsToTimerMs(seconds: number, key: string): number {
   const ms = seconds * 1000;
   if (ms > MAX_TIMER_DELAY_MS) {
     fail(`${key} must be at most ${Math.floor(MAX_TIMER_DELAY_MS / 1000)} seconds, got: ${seconds}`);
