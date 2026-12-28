@@ -18,7 +18,7 @@ Beaconify factors out that ~300 lines into a single image. Each MCP stack become
 
 Beaconify does:
 
-- Listens for Beacon's UDP discovery packets and replies with a short hash ack (current Beacon, which then requests the full manifest when it needs it) or with the full announce manifest (older Beacon)
+- Listens for Beacon's UDP discovery packets and replies with a short hash ack (current Beacon, which then requests the full manifest when it needs it) or with the announce manifest itself (older Beacon). A tool catalog too large for one UDP datagram is announced without input schemas, or without tools if still too large; Beacon >= 1.0.20 then fetches `tools/list` over HTTP
 - Periodically fetches `tools/list` from the upstream MCP via JSON-RPC (handles the `initialize` handshake, SSE/JSON content negotiation, retries on failure)
 - Proxies `POST /mcp` (and the rest of the streamable-HTTP MCP surface) from its own HTTP port to the upstream MCP
 - Optionally injects a fixed `Authorization` header on every forwarded request
@@ -211,7 +211,7 @@ docker compose logs -f beaconify
 
 Common patterns in logs:
 - `Upstream tools/list attempt 3 failed: …` — upstream is still starting up or unreachable; sidecar will keep retrying with backoff.
-- `Discovery request from <ip>:<port>, acking|announcing (N tools)` — Beacon reached us, we replied. `acking` means a current Beacon got a hash ack and will ask for the manifest when it needs it; `announcing` means an older Beacon got the full manifest.
+- `Discovery request from <ip>:<port>, acking|announcing (N tools)` — Beacon reached us, we replied. `acking` means a current Beacon got a hash ack and will ask for the manifest when it needs it; `announcing` means an older Beacon got the manifest itself. `N` counts the cached tools, even when the manifest had to be reduced to fit one datagram.
 - `Fetched N tools from upstream MCP (attempt 1).` — catalog is fresh.
 
 ## When NOT to use beaconify

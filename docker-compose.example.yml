@@ -15,7 +15,7 @@ services:
       MCP_PORT: 3000
 
   beaconify:
-    build: .                         # or: image: ghcr.io/worph/beaconify:latest
+    image: ghcr.io/worph/beaconify:latest   # or, inside a clone of the beaconify repo: build: .
     environment:
       BEACONIFY_NAME: example
       BEACONIFY_DESCRIPTION: "Example MCP wrapped by beaconify"
